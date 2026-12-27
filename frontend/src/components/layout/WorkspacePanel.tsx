@@ -8,6 +8,7 @@ import TaskDetailsPanel from "./workspace/TaskDetailsPanel";
 import WorkspaceContextBar from "./workspace/WorkspaceContextBar";
 import WorkspacePanelHeader from "./workspace/WorkspacePanelHeader";
 import { UiGlyph } from "../ui/Icons";
+import { isLedgerWorkspaceType } from "../../utils";
 import type {
   TableDensity,
   Task,
@@ -161,8 +162,7 @@ export default function WorkspacePanel({
           {showForm &&
           isWorkspaceOwner &&
           selectedWorkspace.type !== "KNOWLEDGE" &&
-          selectedWorkspace.type !== "CARI" &&
-          selectedWorkspace.type !== "PUANTAJ" ? (
+          !isLedgerWorkspaceType(selectedWorkspace.type) ? (
             <AddTaskPanel
               form={tasksTableProps.form}
               loading={tasksTableProps.loading}
@@ -178,8 +178,7 @@ export default function WorkspacePanel({
           {selectedWorkspace.type === "KNOWLEDGE" &&
           viewMode === "workspaces" ? (
             <KnowledgeTable {...tasksTableProps} />
-          ) : (selectedWorkspace.type === "CARI" ||
-              selectedWorkspace.type === "PUANTAJ") &&
+          ) : isLedgerWorkspaceType(selectedWorkspace.type) &&
             viewMode === "workspaces" ? (
             <CariTable {...cariTableProps} />
           ) : (

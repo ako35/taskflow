@@ -33,7 +33,12 @@ import type {
   WorkspaceInvitationsOverview,
   WorkspaceMemberInfo,
 } from "./types";
-import { buildUserDisplayName, getUserInitials, safeParseJson } from "./utils";
+import {
+  buildUserDisplayName,
+  getUserInitials,
+  isLedgerWorkspaceType,
+  safeParseJson,
+} from "./utils";
 
 const SIDEBAR_COLLAPSE_MEDIA_QUERY = "(max-width: 860px)";
 
@@ -322,8 +327,7 @@ export default function App() {
     idToken,
     user,
     selectedWorkspaceId: selectedWorkspace.id,
-    isLedgerWorkspace:
-      selectedWorkspace.type === "CARI" || selectedWorkspace.type === "PUANTAJ",
+    isLedgerWorkspace: isLedgerWorkspaceType(selectedWorkspace.type),
     enableMonthFilter: selectedWorkspace.type === "PUANTAJ",
     handleUnauthorized,
     setError,

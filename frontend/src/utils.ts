@@ -183,6 +183,14 @@ export function pickWorkspaceIcon(seed: string): WorkspaceIcon {
   return WORKSPACE_ICONS[hashString(seed) % WORKSPACE_ICONS.length];
 }
 
+// Cari ve Puantaj ayni borc/alacak defteri mekanizmasini (CariEntry + CariTable)
+// paylasir; sadece ay filtresi (enableMonthFilter) farklidir. Bu tek yerden
+// kontrol edilince yeni bir "ledger" tipi eklendiginde tum cagri noktalari
+// otomatik tutarli kalir.
+export function isLedgerWorkspaceType(type: Workspace["type"]): boolean {
+  return type === "CARI" || type === "PUANTAJ";
+}
+
 export function normalizeWorkspaces(
   items: Array<Partial<Workspace> & { id?: string; name?: string }>,
 ) {

@@ -683,7 +683,7 @@ function validateWorkspacePayload(body: Record<string, unknown>) {
     type !== "CARI" &&
     type !== "PUANTAJ"
   ) {
-    errors.push("type must be TASKS, KNOWLEDGE, CARI or PUANTAJ");
+    errors.push("type TASKS, KNOWLEDGE, CARI veya PUANTAJ olmalı");
   }
 
   return {
@@ -735,7 +735,7 @@ function validateCariEntryPayload(body: Record<string, unknown>) {
   const description = sanitizeMultiline(body.description);
   const type = sanitizeLine(body.type);
   if (!allowedCariEntryTypes.includes(type)) {
-    errors.push("type must be BORC or ALACAK");
+    errors.push("type BORC veya ALACAK olmalı");
   }
   const amount = parseCariAmount(body.amount, errors);
 
@@ -769,7 +769,7 @@ function validateCariEntryUpdatePayload(body: Record<string, unknown>) {
     if (allowedCariEntryTypes.includes(type)) {
       updateData.type = type;
     } else {
-      errors.push("type must be BORC or ALACAK");
+      errors.push("type BORC veya ALACAK olmalı");
     }
   }
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { UiGlyph } from "../../ui/Icons";
+import { isLedgerWorkspaceType } from "../../../utils";
 import type { Workspace } from "../../../types";
 
 type WorkspacePanelHeaderProps = {
@@ -32,7 +33,7 @@ export default function WorkspacePanelHeader({
               ? "Formu Gizle"
               : workspaceType === "KNOWLEDGE"
                 ? "Bilgi Ekle"
-                : workspaceType === "CARI" || workspaceType === "PUANTAJ"
+                : isLedgerWorkspaceType(workspaceType)
                   ? "Kayıt Ekle"
                   : "Görev Ekle"}
           </button>
@@ -57,7 +58,7 @@ export default function WorkspacePanelHeader({
             placeholder={
               workspaceType === "KNOWLEDGE"
                 ? "Bul: konu veya açıklama..."
-                : workspaceType === "CARI" || workspaceType === "PUANTAJ"
+                : isLedgerWorkspaceType(workspaceType)
                   ? "Bul: açıklama..."
                   : "Bul: görev başlığı..."
             }

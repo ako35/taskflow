@@ -200,7 +200,7 @@ export default function CariTable({
             <tr>
               <td colSpan={isWorkspaceOwner ? 5 : 4} className="no-data">
                 {showMonthNav
-                  ? "Bu ayda kayıtlı cari hareketi bulunmuyor."
+                  ? "Bu ayda kayıtlı hareket bulunmuyor."
                   : "Bu alanda kayıtlı cari hareketi bulunmuyor."}
               </td>
             </tr>
