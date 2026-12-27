@@ -139,6 +139,7 @@ export async function fetchTasks(
 export type CreateTaskPayload = Pick<TaskForm, "title" | "description" | "priority" | "status"> & {
   workspaceId: string;
   remindAt?: string | null;
+  remindMonthly?: boolean;
   assigneeId?: number | null;
 };
 
@@ -153,6 +154,7 @@ export type UpdateTaskPayload = Partial<
   Pick<TaskForm, "title" | "description" | "priority" | "status">
 > & {
   remindAt?: string | null;
+  remindMonthly?: boolean;
   assigneeId?: number | null;
   assigneeDone?: boolean;
 };

@@ -5,6 +5,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -72,6 +73,9 @@ export default function TaskFormScreen({ route, navigation }: Props) {
   const [reminderDate, setReminderDate] = useState<Date | null>(
     task?.remindAt ? new Date(task.remindAt) : null,
   );
+  const [remindMonthly, setRemindMonthly] = useState(
+    task?.remindMonthly ?? false,
+  );
   const [pickerStep, setPickerStep] = useState<"idle" | "date" | "time">("idle");
   const [pendingDate, setPendingDate] = useState<Date | null>(null);
   const [saving, setSaving] = useState(false);
@@ -118,7 +122,10 @@ export default function TaskFormScreen({ route, navigation }: Props) {
       return;
     }
 
-    const remindAt = reminderDate ? reminderDate.toISOString() : null;
+    const reminder = {
+      remindAt: reminderDate ? reminderDate.toISOString() : null,
+      remindMonthly: reminderDate !== null && remindMonthly,
+    };
 
     setSaving(true);
     try {
@@ -127,7 +134,7 @@ export default function TaskFormScreen({ route, navigation }: Props) {
           idToken,
           task.id,
           isOwner
-            ? { title, priority, status, remindAt, assigneeId }
+            ? { title, priority, status, ...reminder, assigneeId }
             : { assigneeDone },
         );
       } else {
@@ -137,7 +144,7 @@ export default function TaskFormScreen({ route, navigation }: Props) {
           priority,
           status,
           workspaceId,
-          remindAt,
+          ...reminder,
           assigneeId,
         });
       }
@@ -393,12 +400,29 @@ export default function TaskFormScreen({ route, navigation }: Props) {
             {reminderDate ? (
               <Pressable
                 style={[styles.segment, { borderColor: colors.border }]}
-                onPress={() => setReminderDate(null)}
+                onPress={() => {
+                  setReminderDate(null);
+                  setRemindMonthly(false);
+                }}
               >
                 <Text style={[styles.segmentText, { color: colors.text }]}>Temizle</Text>
               </Pressable>
             ) : null}
           </View>
+          {reminderDate ? (
+            <View style={styles.repeatRow}>
+              <Text style={[styles.repeatText, { color: colors.text }]}>
+                Her ay tekrarla
+              </Text>
+              <Switch
+                value={remindMonthly}
+                onValueChange={setRemindMonthly}
+                trackColor={{ false: colors.border, true: colors.primary }}
+                thumbColor="#ffffff"
+                accessibilityLabel="Her ay tekrarla"
+              />
+            </View>
+          ) : null}
         </>
       ) : null}
 
@@ -517,6 +541,16 @@ const styles = StyleSheet.create({
   segmentText: {
     fontSize: 13,
     fontFamily: fonts.sansSemiBold,
+  },
+  repeatRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 12,
+  },
+  repeatText: {
+    fontSize: 14,
+    fontFamily: fonts.sansRegular,
   },
   doneToggle: {
     borderWidth: 1,
