@@ -7,6 +7,12 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { PrismaClient } from "@prisma/client";
 import { OAuth2Client } from "google-auth-library";
+import { isReminderWorkflowToken } from "./githubOidc";
+import {
+  getNextMonthlyReminder,
+  getTurkeyMonthDay,
+  normalizeReminder,
+} from "./reminders";
 
 dotenv.config();
 
@@ -67,8 +73,8 @@ function getMailTransport(): Promise<Transporter> {
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_MODEL;
-// Vercel Cron istekleri bu değeri "Authorization: Bearer <CRON_SECRET>" olarak
-// gönderir. Ayarlı değilse cron endpoint'i 503 döner (kazara açık kalmasın).
+// İsteğe bağlı: hatırlatıcı taramasını GitHub Actions dışında bir zamanlayıcıdan
+// "Authorization: Bearer <CRON_SECRET>" ile çağırmak için.
 const CRON_SECRET = process.env.CRON_SECRET;
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com";
 
@@ -292,7 +298,11 @@ function validateTaskPayload(body: Record<string, unknown>) {
     typeof body.status === "string" && allowedStatuses.includes(body.status)
       ? body.status
       : "Yapılacak";
-  const remindAt = parseOptionalReminder(body.remindAt, errors);
+  const reminder = normalizeReminder(
+    parseOptionalReminder(body.remindAt, errors),
+    body.remindMonthly === true,
+    new Date(),
+  );
   const assigneeId = parseOptionalAssigneeId(body.assigneeId, errors);
 
   return {
@@ -305,7 +315,7 @@ function validateTaskPayload(body: Record<string, unknown>) {
     description,
     priority,
     status,
-    remindAt,
+    reminder,
     assigneeId,
     errors,
   };
@@ -357,6 +367,14 @@ function validateTaskUpdatePayload(body: Record<string, unknown>) {
 
   if (Object.prototype.hasOwnProperty.call(body, "remindAt")) {
     updateData.remindAt = parseOptionalReminder(body.remindAt, errors);
+  }
+
+  if (Object.prototype.hasOwnProperty.call(body, "remindMonthly")) {
+    if (typeof body.remindMonthly === "boolean") {
+      updateData.remindMonthly = body.remindMonthly;
+    } else {
+      errors.push("remindMonthly must be a boolean");
+    }
   }
 
   if (Object.prototype.hasOwnProperty.call(body, "assigneeId")) {
@@ -1152,6 +1170,9 @@ async function createDueReminderNotifications() {
         title: true,
         workspaceId: true,
         assigneeId: true,
+        remindAt: true,
+        remindMonthly: true,
+        remindMonthDay: true,
       },
     });
 
@@ -1159,11 +1180,21 @@ async function createDueReminderNotifications() {
       const claimed = await transaction.task.updateMany({
         where: {
           id: task.id,
+          remindAt: task.remindAt,
           reminderNotifiedAt: null,
         },
-        data: {
-          reminderNotifiedAt: now,
-        },
+        // Aylık hatırlatıcı bildirimden sonra sıradaki aya kurulur; aynı anda
+        // çalışan ikinci bir tarama remindAt değiştiği için bu görevi alamaz.
+        data:
+          task.remindMonthly && task.remindAt
+            ? {
+                remindAt: getNextMonthlyReminder(
+                  task.remindAt,
+                  task.remindMonthDay ?? getTurkeyMonthDay(task.remindAt),
+                  now,
+                ),
+              }
+            : { reminderNotifiedAt: now },
       });
 
       if (claimed.count === 0) {
@@ -2196,7 +2227,7 @@ tasksRouter.post("/", async (req, res) => {
       description: payload.description,
       priority: payload.priority,
       status: payload.status,
-      remindAt: payload.remindAt,
+      ...payload.reminder,
       ownerEmail: profile.authEmail,
       workspaceId: payload.workspaceId,
       assigneeId: payload.assigneeId,
@@ -2281,11 +2312,19 @@ tasksRouter.put("/:id", async (req, res) => {
     }
   }
 
-  if (Object.prototype.hasOwnProperty.call(updateData, "remindAt")) {
-    const nextRemindAt = updateData.remindAt as Date | null;
-    const currentTime = existingTask.remindAt?.getTime() ?? null;
-    const nextTime = nextRemindAt?.getTime() ?? null;
-    if (currentTime !== nextTime) {
+  // Hatırlatıcıya dokunmayan kayıtlar (ör. yalnızca başlık değişimi) vadesi
+  // gelmiş ama henüz bildirilmemiş bir hatırlatıcıyı ileri almamalı.
+  const nextRemindAt = Object.prototype.hasOwnProperty.call(updateData, "remindAt")
+    ? (updateData.remindAt as Date | null)
+    : existingTask.remindAt;
+  const nextRemindMonthly =
+    (updateData.remindMonthly as boolean | undefined) ?? existingTask.remindMonthly;
+  const remindAtChanged =
+    (existingTask.remindAt?.getTime() ?? null) !== (nextRemindAt?.getTime() ?? null);
+  if (remindAtChanged || nextRemindMonthly !== existingTask.remindMonthly) {
+    const reminder = normalizeReminder(nextRemindAt, nextRemindMonthly, new Date());
+    Object.assign(updateData, reminder);
+    if (reminder.remindAt?.getTime() !== existingTask.remindAt?.getTime()) {
       updateData.reminderNotifiedAt = null;
     }
   }
@@ -2464,15 +2503,14 @@ app.use("/push-tokens", authenticate, pushTokensRouter);
 app.use("/api/push-tokens", authenticate, pushTokensRouter);
 
 // Vadesi gelen hatırlatıcı bildirimlerini oluşturur. Kullanıcı isteklerinden
-// bağımsız çalışır, bu yüzden `authenticate` yerine CRON_SECRET ile korunur.
-// Harici bir zamanlayıcı (cron-job.org, GitHub Actions vb.) dakikada bir
-// "Authorization: Bearer <CRON_SECRET>" ile çağırabilir.
+// bağımsız çalışır, bu yüzden `authenticate` kullanmaz: yalnızca
+// .github/workflows/reminders.yml'ün GitHub kimliğini ya da CRON_SECRET'ı kabul eder.
 app.all(["/cron/reminders", "/api/cron/reminders"], async (req, res) => {
-  if (!CRON_SECRET) {
-    return res.status(503).json({ error: "CRON_SECRET tanımlı değil." });
-  }
-  const authHeader = req.header("authorization") || req.header("Authorization");
-  if (authHeader !== `Bearer ${CRON_SECRET}`) {
+  const token = (req.header("authorization") || "").replace(/^Bearer /, "");
+  const isAuthorized =
+    (Boolean(CRON_SECRET) && token === CRON_SECRET) ||
+    (await isReminderWorkflowToken(token));
+  if (!isAuthorized) {
     return res.status(401).json({ error: "Unauthorized" });
   }
 

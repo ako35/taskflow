@@ -29,7 +29,7 @@ npm run db:migrate             # prisma migrate dev
 npm run db:generate            # prisma generate
 npm run db:deploy              # prisma migrate deploy (production)
 ```
-There is no lint or test script for the backend.
+`npm test` runs the pure-logic tests (`src/*.test.ts`, node:test). There is no lint script for the backend.
 
 ### Frontend (`frontend/`)
 ```bash
@@ -65,7 +65,9 @@ PostgreSQL via Prisma. Core entities: `UserProfile` (app-level user, distinct fr
 
 Production Postgres is Neon. `schema.prisma` has both `url = env("DATABASE_URL")` (pooled `-pooler` endpoint, used by `PrismaClient` at runtime) and `directUrl = env("DIRECT_URL")` (non-pooled endpoint, used by Prisma CLI — `migrate deploy` runs on every Vercel build via `backend/scripts/postinstall.cjs` and would hang on the pooler). Both env vars must be set wherever Prisma runs (Vercel: both; local `backend/.env`: both, same localhost value).
 
-Reminder notifications are produced by `createDueReminderNotifications()`, a claim-then-notify sweep (via `updateMany` with `reminderNotifiedAt: null` as an optimistic lock). `GET /notifications` triggers it, but throttled to at most once per `REMINDER_SWEEP_MIN_INTERVAL_MS` (60s) per warm instance via the module-level `lastReminderSweepAt` timestamp — so most notification fetches are just two indexed queries. There is also a standalone `app.all(["/cron/reminders", "/api/cron/reminders"])` endpoint (guarded by the `CRON_SECRET` env var, not `authenticate`) that runs the same sweep and returns a count — wire an external scheduler to it for user-independent timing. (Vercel's own `crons` in `vercel.json` is **not** used: it's incompatible with this repo's legacy `builds` config.)
+Reminder notifications are produced by `createDueReminderNotifications()`, a claim-then-notify sweep (via `updateMany` with `reminderNotifiedAt: null` as an optimistic lock). `GET /notifications` triggers it, but throttled to at most once per `REMINDER_SWEEP_MIN_INTERVAL_MS` (60s) per warm instance via the module-level `lastReminderSweepAt` timestamp — so most notification fetches are just two indexed queries. There is also a standalone `app.all(["/cron/reminders", "/api/cron/reminders"])` endpoint that runs the same sweep and returns a count. `.github/workflows/reminders.yml` calls it every 30 minutes (06:05–23:35 Turkey time; more often would keep Neon awake) so reminders fire while nobody has the app open. It authenticates with GitHub's OIDC token — `backend/src/githubOidc.ts` only accepts that exact workflow file on `main`, so renaming the file or repo means updating `REMINDER_WORKFLOW_REF`. `CRON_SECRET` (optional) still works for any other scheduler. GitHub disables scheduled workflows after 60 days without repo activity; re-enable from the Actions tab. (Vercel's own `crons` in `vercel.json` is **not** used: it's incompatible with this repo's legacy `builds` config.)
+
+Monthly reminders: `Task.remindMonthly` makes the sweep move `remindAt` to the next month instead of setting `reminderNotifiedAt`. `remindMonthDay` is server-owned (derived from `remindAt` in Turkey time) and keeps the 31st from drifting after short months. Saving a monthly reminder with a past date rolls it forward without notifying. Date math lives in `backend/src/reminders.ts`.
 
 Several field names on `Task` (`vehicle`, `customer`, `area`, `responsible`) are vestigial from an earlier domain model — the validation layer (`validateTaskPayload`) always sets them to `""` and they're unused by the current UI. Don't extend features around them without checking whether they're actually load-bearing.
 

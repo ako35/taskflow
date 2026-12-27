@@ -33,7 +33,7 @@ Add these variables in Vercel:
 - `SMTP_FROM`: sender email shown in contact request mails
 - `GEMINI_API_KEY`: Gemini API key for AI text improvement endpoint
 - `GEMINI_MODEL`: optional, recommended `gemini-2.5-flash`
-- `CRON_SECRET`: optional. A random string (e.g. `openssl rand -hex 32`) that guards the `GET/POST /api/cron/reminders` endpoint, which runs the due-reminder sweep independently of user traffic. Point an external scheduler (cron-job.org, an uptime monitor's cron, …) at it every minute with header `Authorization: Bearer <CRON_SECRET>`. Currently **not wired** — reminders fire via the throttled sweep inside `GET /notifications` (at most once per 60s per warm instance) whenever anyone loads their notifications, which is fine for an app with active users but not punctual when nobody is online.
+- `CRON_SECRET`: optional. Reminder sweeps are triggered by `.github/workflows/reminders.yml`, which authenticates with GitHub's OIDC token and needs no secret. Set this only to let another scheduler call `/api/cron/reminders` with header `Authorization: Bearer <CRON_SECRET>`.
 
 Optional:
 
@@ -49,7 +49,7 @@ This repository already includes `vercel.json` at root:
 - Serves frontend static files
 - Falls back to `/index.html` for SPA routes
 
-Vercel's native `crons` key is **not** used here — it is incompatible with this repo's legacy `builds` config and breaks the deployment. Reminder sweeps run via the throttled fallback in `GET /notifications`, and optionally an external scheduler hitting `/api/cron/reminders` (see `CRON_SECRET` above).
+Vercel's native `crons` key is **not** used here — it is incompatible with this repo's legacy `builds` config and breaks the deployment. Reminder sweeps run every 30 minutes from GitHub Actions (`.github/workflows/reminders.yml`), with the throttled sweep in `GET /notifications` as fallback.
 
 ## 4) Deploy from Dashboard (recommended)
 

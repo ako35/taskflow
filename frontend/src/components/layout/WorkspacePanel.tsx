@@ -57,6 +57,7 @@ type WorkspacePanelProps = {
     status?: string;
     priority?: string;
     remindAt?: string | null;
+    remindMonthly?: boolean;
     assigneeId?: number | null;
     assigneeDone?: boolean;
   }) => Promise<void>;

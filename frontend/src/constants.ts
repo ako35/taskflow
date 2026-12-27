@@ -56,6 +56,7 @@ export const initialForm: TaskForm = {
   status: "Yapılacak",
   assigneeId: "",
   remindAt: "",
+  remindMonthly: false,
 };
 
 export const initialCariForm: CariEntryForm = {

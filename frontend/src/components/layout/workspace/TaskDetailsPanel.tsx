@@ -38,6 +38,7 @@ type TaskDetailsPanelProps = {
     status?: string;
     priority?: string;
     remindAt?: string | null;
+    remindMonthly?: boolean;
     assigneeId?: number | null;
     assigneeDone?: boolean;
   }) => Promise<void>;
@@ -131,6 +132,7 @@ export default function TaskDetailsPanel({
   const [draftStatus, setDraftStatus] = useState("Yapılacak");
   const [draftPriority, setDraftPriority] = useState("Orta");
   const [draftRemindAt, setDraftRemindAt] = useState("");
+  const [draftRemindMonthly, setDraftRemindMonthly] = useState(false);
   const [draftAssigneeId, setDraftAssigneeId] = useState("");
   const [draftAssigneeDone, setDraftAssigneeDone] = useState(false);
   const [editingField, setEditingField] = useState<
@@ -151,7 +153,6 @@ export default function TaskDetailsPanel({
     setDraftTitle(task.title || "");
     setDraftStatus(task.status ?? "Yapılacak");
     setDraftPriority(task.priority || "Orta");
-    setDraftRemindAt(toDateTimeLocal(task.remindAt));
     setDraftAssigneeId(task.assigneeId != null ? String(task.assigneeId) : "");
     setDraftAssigneeDone(task.assigneeDone ?? false);
     setSaveAcknowledged(false);
@@ -159,6 +160,13 @@ export default function TaskDetailsPanel({
     setAiError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-sync drafts when switching tasks; a save updates `task`'s reference too and must not cut off the "Kaydedildi" acknowledgment below
   }, [task?.id]);
+
+  // Sunucu aylık hatırlatıcıyı sıradaki aya alabildiği için bu ikisi, görev
+  // değişmese de kaydedilen değer değiştiğinde yeniden eşitlenir.
+  useEffect(() => {
+    setDraftRemindAt(toDateTimeLocal(task?.remindAt));
+    setDraftRemindMonthly(task?.remindMonthly ?? false);
+  }, [task?.id, task?.remindAt, task?.remindMonthly]);
 
   useEffect(() => {
     return () => {
@@ -197,6 +205,7 @@ export default function TaskDetailsPanel({
       draftStatus !== baseStatus ||
       draftPriority !== basePriority ||
       draftRemindAt !== baseRemindAt ||
+      draftRemindMonthly !== (task.remindMonthly ?? false) ||
       draftAssigneeId !== baseAssigneeId ||
       draftAssigneeDone !== baseAssigneeDone;
 
@@ -206,6 +215,7 @@ export default function TaskDetailsPanel({
     draftAssigneeId,
     draftPriority,
     draftRemindAt,
+    draftRemindMonthly,
     draftStatus,
     draftTitle,
     task,
@@ -299,6 +309,7 @@ export default function TaskDetailsPanel({
         status: draftStatus,
         priority: draftPriority,
         remindAt: draftRemindAt ? new Date(draftRemindAt).toISOString() : null,
+        remindMonthly: Boolean(draftRemindAt) && draftRemindMonthly,
         assigneeId: draftAssigneeId ? Number(draftAssigneeId) : null,
       });
     } else {
@@ -396,12 +407,26 @@ export default function TaskDetailsPanel({
                   <button
                     type="button"
                     className="btn-secondary task-reminder-clear"
-                    onClick={() => setDraftRemindAt("")}
+                    onClick={() => {
+                      setDraftRemindAt("");
+                      setDraftRemindMonthly(false);
+                    }}
                   >
                     Kaldır
                   </button>
                 ) : null}
               </div>
+            </label>
+          ) : null}
+
+          {isWorkspaceOwner && draftRemindAt ? (
+            <label className="reminder-repeat">
+              <input
+                type="checkbox"
+                checked={draftRemindMonthly}
+                onChange={(event) => setDraftRemindMonthly(event.target.checked)}
+              />
+              Her ay tekrarla
             </label>
           ) : null}
 

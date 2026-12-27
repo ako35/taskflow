@@ -297,6 +297,25 @@
   font-size: 0.78rem;
 }
 
+.reminder-repeat {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  font-size: 0.86rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.reminder-repeat input[type="checkbox"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  padding: 0;
+  accent-color: #5b8cff;
+  cursor: pointer;
+}
+
 .task-details-actions-row {
   display: flex;
   align-items: center;

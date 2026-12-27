@@ -28,6 +28,9 @@ model Task {
   assigneeDone Boolean @default(false)
   remindAt    DateTime?
   reminderNotifiedAt DateTime?
+  // Aylik tekrar: remindMonthDay asil gunu (1-31) tutar, kisa aylarda kaymasin diye.
+  remindMonthly Boolean @default(false)
+  remindMonthDay Int?
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   assigneeId  Int?

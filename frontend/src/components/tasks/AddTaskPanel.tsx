@@ -101,6 +101,17 @@ export default function AddTaskPanel({
             </div>
           </label>
 
+          {form.remindAt ? (
+            <label className="reminder-repeat">
+              <input
+                type="checkbox"
+                checked={form.remindMonthly ?? false}
+                onChange={onChangeForm("remindMonthly")}
+              />
+              Her ay tekrarla
+            </label>
+          ) : null}
+
           <label className="add-task-field">
             <span>Önem</span>
             <select value={form.priority} onChange={onChangeForm("priority")}>

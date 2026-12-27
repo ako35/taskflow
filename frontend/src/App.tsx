@@ -678,6 +678,7 @@ export default function App() {
       status?: string;
       priority?: string;
       remindAt?: string | null;
+      remindMonthly?: boolean;
       assigneeId?: number | null;
       assigneeDone?: boolean;
     }) => {

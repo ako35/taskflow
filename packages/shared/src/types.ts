@@ -18,6 +18,7 @@ export type Task = {
   assigneeDone?: boolean;
   createdAt?: string;
   remindAt?: string | null;
+  remindMonthly?: boolean;
   workspaceId: string;
   assigneeId?: number | null;
   assignee?: TaskAssignee | null;
@@ -47,6 +48,7 @@ export type TaskForm = {
   status: string;
   assigneeId?: string; // "" = atanmadı (web <select> için string tutulur)
   remindAt?: string; // datetime-local metni; "" = hatırlatıcı yok
+  remindMonthly?: boolean;
 };
 
 export type User = {

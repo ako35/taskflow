@@ -76,7 +76,12 @@ export default function useTaskCrud({
           HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
         >,
       ) => {
-        setForm((current) => ({ ...current, [field]: event.target.value }));
+        const { target } = event;
+        const value =
+          target instanceof HTMLInputElement && target.type === "checkbox"
+            ? target.checked
+            : target.value;
+        setForm((current) => ({ ...current, [field]: value }));
       },
     [],
   );
@@ -119,6 +124,7 @@ export default function useTaskCrud({
           remindAt: form.remindAt
             ? new Date(form.remindAt).toISOString()
             : null,
+          remindMonthly: Boolean(form.remindAt && form.remindMonthly),
         }),
       });
 
@@ -167,7 +173,7 @@ export default function useTaskCrud({
   ]);
 
   const handleClearReminder = useCallback(() => {
-    setForm((current) => ({ ...current, remindAt: "" }));
+    setForm((current) => ({ ...current, remindAt: "", remindMonthly: false }));
   }, []);
 
   const handleArchiveTask = useCallback(
